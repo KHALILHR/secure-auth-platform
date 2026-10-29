@@ -12,3 +12,6 @@ __pycache__/
 
 # Rapport LaTeX : fichiers générés
 docs/rapport/build/
+
+# Rapports d'audit AWS (Prowler) : décrivent le compte
+deploy/aws/reports/

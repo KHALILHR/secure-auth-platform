@@ -1,0 +1,14 @@
+# Constats Trivy acceptés après analyse (chaque ligne est justifiée ; tout le reste bloque scan.sh)
+
+# AVD-AWS-0035 : « volume sans chiffrement en transit » vise les volumes EFS. Les volumes /tmp des tâches
+# sont éphémères et locaux à la tâche Fargate (aucun trafic réseau) : la règle ne s'applique pas.
+AVD-AWS-0035
+
+# AVD-AWS-0053 : « équilibreur de charge public ». C'est le seul point d'entrée, voulu : HTTPS uniquement,
+# derrière AWS WAF ; tout le reste est privé.
+AVD-AWS-0053
+
+# AVD-AWS-0132 : « compartiment non chiffré avec une clé KMS client ». Seul le compartiment des journaux de
+# flux VPC est concerné (métadonnées réseau, aucune donnée applicative) ; il est chiffré SSE-S3 (AES-256),
+# public bloqué, TLS obligatoire. Une clé KMS imposerait une politique de clé pour delivery.logs.amazonaws.com.
+AVD-AWS-0132

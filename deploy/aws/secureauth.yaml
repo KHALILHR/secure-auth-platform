@@ -1,0 +1,814 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  SecureAuth sur AWS - ECS Fargate derrière ALB + WAF, RDS MariaDB 11.4 et ElastiCache Redis 7 chiffrés,
+  sous-réseaux privés sans accès Internet (points de terminaison VPC), secrets dans Secrets Manager.
+
+Parameters:
+  Profile:
+    Type: String
+    Default: lab
+    AllowedValues: [lab, production]
+    Description: >-
+      lab = coût réduit (points de terminaison VPC dans 1 AZ, Container Insights coupé, 2 tâches max) ;
+      production = points de terminaison dans 2 AZ, Container Insights, jusqu'à 4 tâches.
+  ExecutionRoleArn:
+    Type: String
+    Default: ""
+    Description: >-
+      Rôle d'exécution ECS existant (AWS Academy Learner Lab : ARN de LabRole, car iam:CreateRole y est
+      interdit). Vide = la pile crée un rôle d'exécution limité aux secrets de SecureAuth.
+  S3PrefixListId:
+    Type: String
+    AllowedPattern: "^pl-[0-9a-f]+$"
+    Description: >-
+      Liste de préfixes S3 de la région (aws ec2 describe-prefix-lists --filters
+      Name=prefix-list-name,Values=com.amazonaws.<région>.s3) : seule sortie autorisée hors du VPC, pour les couches ECR.
+  CertificateArn:
+    Type: String
+    Description: Certificat ACM (même région que la pile) - émis pour votre domaine, ou importé depuis la mini-PKI
+  AppImage:
+    Type: String
+    Description: Image ECR de l'application (…/secureauth-app:<tag>)
+  NginxImage:
+    Type: String
+    Description: Image ECR du sidecar Nginx (…/secureauth-nginx:<tag>)
+  AppSecretArn:
+    Type: String
+    Description: Secret secureauth/app (SECRET_KEY, ENCRYPTION_KEY, HMAC_KEY, DB_PASSWORD, REDIS_AUTH_TOKEN)
+  BootstrapSecretArn:
+    Type: String
+    Description: Secret secureauth/bootstrap (ADMIN_PASSWORD, DEMO_PASSWORD), lu uniquement par la tâche d'exploitation
+  KmsKeyArn:
+    Type: String
+    Description: Clé KMS gérée par le client (alias/secureauth)
+  DesiredCount:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 4
+    Description: Nombre de tâches web. 0 à la création (la base n'est pas encore initialisée), puis 1 (lab) ou 2 (production).
+  DbMultiAZ:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: RDS en Multi-AZ (true en production ; double le coût de la base)
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.micro
+  CacheNodeType:
+    Type: String
+    Default: cache.t4g.micro
+  DeletionProtection:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Protection contre la suppression de l'ALB et de RDS (true en production)
+
+Conditions:
+  CacheMultiAZ: !Equals [!Ref DbMultiAZ, "true"]
+  WebTasksRunning: !Not [!Equals [!Ref DesiredCount, 0]]
+  IsProduction: !Equals [!Ref Profile, production]
+  CreateExecutionRole: !Equals [!Ref ExecutionRoleArn, ""]
+
+Resources:
+  # ---------------------------------------------------------------- Réseau
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: secureauth}]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags: [{Key: Name, Value: secureauth-public-a}]
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags: [{Key: Name, Value: secureauth-public-b}]
+  AppSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.10.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags: [{Key: Name, Value: secureauth-app-a}]
+  AppSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.11.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags: [{Key: Name, Value: secureauth-app-b}]
+  DataSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.20.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags: [{Key: Name, Value: secureauth-data-a}]
+  DataSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.21.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags: [{Key: Name, Value: secureauth-data-b}]
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnetA
+      RouteTableId: !Ref PublicRouteTable
+  PublicSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnetB
+      RouteTableId: !Ref PublicRouteTable
+
+  # Sous-réseaux privés : AUCUNE route vers Internet (ni NAT ni passerelle). ECR, CloudWatch Logs et
+  # Secrets Manager sont joints par des points de terminaison VPC ; S3 (couches ECR) par une passerelle.
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+  AppSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref AppSubnetA
+      RouteTableId: !Ref PrivateRouteTable
+  AppSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref AppSubnetB
+      RouteTableId: !Ref PrivateRouteTable
+  DataSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref DataSubnetA
+      RouteTableId: !Ref PrivateRouteTable
+  DataSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref DataSubnetB
+      RouteTableId: !Ref PrivateRouteTable
+
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      VpcEndpointType: Gateway
+      RouteTableIds: [!Ref PrivateRouteTable]
+
+  EndpointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Points de terminaison VPC - HTTPS depuis les taches uniquement
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          SourceSecurityGroupId: !Ref AppSecurityGroup
+
+  # Profil lab : une seule interface par service (AZ A) ; les tâches de l'AZ B l'atteignent à travers le VPC.
+  EcrApiEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.ecr.api
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds: !If [IsProduction, [!Ref AppSubnetA, !Ref AppSubnetB], [!Ref AppSubnetA]]
+      SecurityGroupIds: [!Ref EndpointSecurityGroup]
+  EcrDkrEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.ecr.dkr
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds: !If [IsProduction, [!Ref AppSubnetA, !Ref AppSubnetB], [!Ref AppSubnetA]]
+      SecurityGroupIds: [!Ref EndpointSecurityGroup]
+  LogsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.logs
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds: !If [IsProduction, [!Ref AppSubnetA, !Ref AppSubnetB], [!Ref AppSubnetA]]
+      SecurityGroupIds: [!Ref EndpointSecurityGroup]
+  SecretsManagerEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.secretsmanager
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds: !If [IsProduction, [!Ref AppSubnetA, !Ref AppSubnetB], [!Ref AppSubnetA]]
+      SecurityGroupIds: [!Ref EndpointSecurityGroup]
+
+  # Journaux de flux VPC : trace de toutes les connexions acceptées et refusées. Destination S3 : aucun
+  # rôle IAM nécessaire (iam:CreateRole est interdit dans le Learner Lab). Le compartiment est conservé à la
+  # suppression de la pile (il n'est pas vide) ; ses objets expirent après 90 jours.
+  FlowLogBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      LifecycleConfiguration:
+        Rules: [{Id: expire-90-days, Status: Enabled, ExpirationInDays: 90}]
+  FlowLogBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FlowLogBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt FlowLogBucket.Arn, !Sub "${FlowLogBucket.Arn}/*"]
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+          - Sid: AWSLogDeliveryWrite
+            Effect: Allow
+            Principal: {Service: delivery.logs.amazonaws.com}
+            Action: s3:PutObject
+            Resource: !Sub "${FlowLogBucket.Arn}/AWSLogs/${AWS::AccountId}/*"
+            Condition:
+              StringEquals: {"aws:SourceAccount": !Ref AWS::AccountId}
+          - Sid: AWSLogDeliveryAclCheck
+            Effect: Allow
+            Principal: {Service: delivery.logs.amazonaws.com}
+            Action: s3:GetBucketAcl
+            Resource: !GetAtt FlowLogBucket.Arn
+            Condition:
+              StringEquals: {"aws:SourceAccount": !Ref AWS::AccountId}
+  FlowLog:
+    Type: AWS::EC2::FlowLog
+    DependsOn: FlowLogBucketPolicy
+    Properties:
+      ResourceId: !Ref Vpc
+      ResourceType: VPC
+      TrafficType: ALL
+      LogDestinationType: s3
+      LogDestination: !GetAtt FlowLogBucket.Arn
+
+  # ---------------------------------------------------------------- Groupes de sécurité (chaîne stricte)
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ALB - HTTPS public, HTTP uniquement pour rediriger
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+      # Règle factice : supprime la sortie « tout autorisé » par défaut ; seule AlbToAppEgress (8080) reste
+      SecurityGroupEgress:
+        - {IpProtocol: "-1", CidrIp: 127.0.0.1/32}
+
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Taches Fargate - Nginx 8080 depuis ALB uniquement
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          SourceSecurityGroupId: !Ref AlbSecurityGroup
+      # 443 : uniquement les points de terminaison VPC (adresses du VPC) et S3 via la passerelle (liste de
+      # préfixes gérée par AWS). Aucune autre destination, même si une route Internet était ajoutée par erreur.
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 10.0.0.0/16}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, DestinationPrefixListId: !Ref S3PrefixListId}
+
+  AppToDbEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref AppSecurityGroup
+      IpProtocol: tcp
+      FromPort: 3306
+      ToPort: 3306
+      DestinationSecurityGroupId: !Ref DbSecurityGroup
+  AppToRedisEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref AppSecurityGroup
+      IpProtocol: tcp
+      FromPort: 6379
+      ToPort: 6379
+      DestinationSecurityGroupId: !Ref RedisSecurityGroup
+  AlbToAppEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref AlbSecurityGroup
+      IpProtocol: tcp
+      FromPort: 8080
+      ToPort: 8080
+      DestinationSecurityGroupId: !Ref AppSecurityGroup
+
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: RDS MariaDB - 3306 depuis les taches uniquement
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !Ref AppSecurityGroup
+      SecurityGroupEgress:
+        - {IpProtocol: "-1", CidrIp: 127.0.0.1/32}
+
+  RedisSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ElastiCache Redis - 6379 depuis les taches uniquement
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 6379
+          ToPort: 6379
+          SourceSecurityGroupId: !Ref AppSecurityGroup
+      SecurityGroupEgress:
+        - {IpProtocol: "-1", CidrIp: 127.0.0.1/32}
+
+  # ---------------------------------------------------------------- Base de données (RDS MariaDB)
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: SecureAuth - sous-reseaux de donnees
+      SubnetIds: [!Ref DataSubnetA, !Ref DataSubnetB]
+
+  DbParameterGroup:
+    Type: AWS::RDS::DBParameterGroup
+    Properties:
+      Description: SecureAuth - TLS obligatoire
+      Family: mariadb11.4
+      Parameters:
+        require_secure_transport: "1"
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: mariadb
+      EngineVersion: "11.4"
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      KmsKeyId: !Ref KmsKeyArn
+      MasterUsername: dbmaster
+      ManageMasterUserPassword: true
+      MasterUserSecret:
+        KmsKeyId: !Ref KmsKeyArn
+      DBName: secureauth
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      DBParameterGroupName: !Ref DbParameterGroup
+      VPCSecurityGroups: [!Ref DbSecurityGroup]
+      PubliclyAccessible: false
+      MultiAZ: !Ref DbMultiAZ
+      BackupRetentionPeriod: 7
+      CopyTagsToSnapshot: true
+      DeletionProtection: !Ref DeletionProtection
+      AutoMinorVersionUpgrade: true
+      EnableCloudwatchLogsExports: [error]
+
+  # ---------------------------------------------------------------- Sessions et compteurs (ElastiCache Redis)
+  CacheSubnetGroup:
+    Type: AWS::ElastiCache::SubnetGroup
+    Properties:
+      Description: SecureAuth - sous-reseaux de donnees
+      SubnetIds: [!Ref DataSubnetA, !Ref DataSubnetB]
+
+  Redis:
+    Type: AWS::ElastiCache::ReplicationGroup
+    Properties:
+      ReplicationGroupDescription: SecureAuth - sessions et limitation de debit
+      Engine: redis
+      EngineVersion: "7.1"
+      CacheNodeType: !Ref CacheNodeType
+      NumCacheClusters: !If [CacheMultiAZ, 2, 1]
+      MultiAZEnabled: !If [CacheMultiAZ, true, false]
+      AutomaticFailoverEnabled: !If [CacheMultiAZ, true, false]
+      CacheSubnetGroupName: !Ref CacheSubnetGroup
+      SecurityGroupIds: [!Ref RedisSecurityGroup]
+      TransitEncryptionEnabled: true
+      AtRestEncryptionEnabled: true
+      KmsKeyId: !Ref KmsKeyArn
+      AuthToken: !Sub "{{resolve:secretsmanager:${AppSecretArn}:SecretString:REDIS_AUTH_TOKEN}}"
+      AutoMinorVersionUpgrade: true
+      SnapshotRetentionLimit: 1
+
+  # ---------------------------------------------------------------- Équilibreur de charge + WAF
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Type: application
+      Scheme: internet-facing
+      Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+      SecurityGroups: [!Ref AlbSecurityGroup]
+      LoadBalancerAttributes:
+        - {Key: routing.http.drop_invalid_header_fields.enabled, Value: "true"}
+        - {Key: routing.http.desync_mitigation_mode, Value: strictest}
+        - {Key: deletion_protection.enabled, Value: !Ref DeletionProtection}
+
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref Vpc
+      TargetType: ip
+      Protocol: HTTP
+      Port: 8080
+      HealthCheckPath: /health
+      HealthCheckIntervalSeconds: 15
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher: {HttpCode: "200"}
+      TargetGroupAttributes:
+        - {Key: deregistration_delay.timeout_seconds, Value: "30"}
+
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: redirect
+          RedirectConfig: {Protocol: HTTPS, Port: "443", StatusCode: HTTP_301}
+
+  HttpsListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 443
+      Protocol: HTTPS
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06   # TLS 1.2 et 1.3 seulement, comme Nginx en local
+      Certificates: [{CertificateArn: !Ref CertificateArn}]
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref TargetGroup
+
+  WebAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: secureauth-waf
+      Scope: REGIONAL
+      DefaultAction: {Allow: {}}
+      VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: secureauth-waf}
+      Rules:
+        - Name: rate-limit-auth
+          Priority: 0
+          Action: {Block: {}}
+          Statement:
+            RateBasedStatement:
+              Limit: 100
+              EvaluationWindowSec: 300
+              AggregateKeyType: IP
+              ScopeDownStatement:
+                ByteMatchStatement:
+                  FieldToMatch: {UriPath: {}}
+                  PositionalConstraint: STARTS_WITH
+                  SearchString: /auth/
+                  TextTransformations: [{Priority: 0, Type: NONE}]
+          VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: rate-limit-auth}
+        - Name: rate-limit-global
+          Priority: 1
+          Action: {Block: {}}
+          Statement:
+            RateBasedStatement:
+              Limit: 2000
+              EvaluationWindowSec: 300
+              AggregateKeyType: IP
+          VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: rate-limit-global}
+        - Name: aws-ip-reputation
+          Priority: 2
+          OverrideAction: {None: {}}
+          Statement:
+            ManagedRuleGroupStatement: {VendorName: AWS, Name: AWSManagedRulesAmazonIpReputationList}
+          VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: aws-ip-reputation}
+        - Name: aws-known-bad-inputs
+          Priority: 3
+          OverrideAction: {None: {}}
+          Statement:
+            ManagedRuleGroupStatement: {VendorName: AWS, Name: AWSManagedRulesKnownBadInputsRuleSet}
+          VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: aws-known-bad-inputs}
+        # Règles « corps de requête » : pas sur /documents/upload (un PDF binaire déclenche de faux positifs ;
+        # le fichier y est contrôlé par l'application : taille, signature, chiffrement). SizeRestrictions_BODY
+        # en simple comptage : un document texte légitime dépasse les 8 Ko inspectés par le WAF.
+        - Name: aws-common
+          Priority: 4
+          OverrideAction: {None: {}}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+              RuleActionOverrides:
+                - Name: SizeRestrictions_BODY
+                  ActionToUse: {Count: {}}
+              ScopeDownStatement:
+                NotStatement:
+                  Statement:
+                    ByteMatchStatement:
+                      FieldToMatch: {UriPath: {}}
+                      PositionalConstraint: EXACTLY
+                      SearchString: /documents/upload
+                      TextTransformations: [{Priority: 0, Type: NONE}]
+          VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: aws-common}
+        - Name: aws-sqli
+          Priority: 5
+          OverrideAction: {None: {}}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesSQLiRuleSet
+              ScopeDownStatement:
+                NotStatement:
+                  Statement:
+                    ByteMatchStatement:
+                      FieldToMatch: {UriPath: {}}
+                      PositionalConstraint: EXACTLY
+                      SearchString: /documents/upload
+                      TextTransformations: [{Priority: 0, Type: NONE}]
+          VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: aws-sqli}
+
+  WebAclAssociation:
+    Type: AWS::WAFv2::WebACLAssociation
+    Properties:
+      ResourceArn: !Ref LoadBalancer
+      WebACLArn: !GetAtt WebAcl.Arn
+
+  WafLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: aws-waf-logs-secureauth   # préfixe imposé par AWS WAF
+      RetentionInDays: 90
+
+  WafLogging:
+    Type: AWS::WAFv2::LoggingConfiguration
+    Properties:
+      ResourceArn: !GetAtt WebAcl.Arn
+      LogDestinationConfigs:
+        - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${WafLogGroup}
+      # Le cookie de session ne doit jamais apparaître dans les journaux
+      RedactedFields:
+        - SingleHeader: {Name: cookie}
+
+  # ---------------------------------------------------------------- ECS Fargate
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: secureauth
+      ClusterSettings: [{Name: containerInsights, Value: !If [IsProduction, enabled, disabled]}]
+
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /secureauth/ecs
+      RetentionInDays: 90
+
+  # Rôle d'exécution : utilisé par ECS (pas par le code) pour tirer les images, écrire les journaux
+  # et injecter les secrets. Accès limité aux trois secrets de SecureAuth.
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Condition: CreateExecutionRole
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Policies:
+        - PolicyName: read-secureauth-secrets
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref AppSecretArn
+                  - !Ref BootstrapSecretArn
+                  - !GetAtt Database.MasterUserSecret.SecretArn
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Ref KmsKeyArn
+
+  # Pas de rôle de tâche (TaskRoleArn absent) : le code de l'application ne reçoit AUCUN identifiant AWS.
+  # Il n'appelle aucune API AWS ; un conteneur compromis ne peut donc rien faire dans le compte.
+
+  WebTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: secureauth-web
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: "512"
+      Memory: "1024"
+      RuntimePlatform: {OperatingSystemFamily: LINUX, CpuArchitecture: X86_64}
+      ExecutionRoleArn: !If [CreateExecutionRole, !GetAtt ExecutionRole.Arn, !Ref ExecutionRoleArn]
+      Volumes:
+        - Name: app-tmp
+        - Name: nginx-tmp
+      ContainerDefinitions:
+        - Name: app
+          Image: !Ref AppImage
+          Essential: true
+          ReadonlyRootFilesystem: true
+          LinuxParameters:
+            Capabilities: {Drop: [ALL]}
+            InitProcessEnabled: true
+          MountPoints: [{SourceVolume: app-tmp, ContainerPath: /tmp}]
+          Environment:
+            - {Name: DB_HOST, Value: !GetAtt Database.Endpoint.Address}
+            - {Name: REDIS_HOST, Value: !GetAtt Redis.PrimaryEndPoint.Address}
+          Secrets:
+            - {Name: SECRET_KEY, ValueFrom: !Sub "${AppSecretArn}:SECRET_KEY::"}
+            - {Name: ENCRYPTION_KEY, ValueFrom: !Sub "${AppSecretArn}:ENCRYPTION_KEY::"}
+            - {Name: HMAC_KEY, ValueFrom: !Sub "${AppSecretArn}:HMAC_KEY::"}
+            - {Name: DB_PASSWORD, ValueFrom: !Sub "${AppSecretArn}:DB_PASSWORD::"}
+            - {Name: REDIS_AUTH_TOKEN, ValueFrom: !Sub "${AppSecretArn}:REDIS_AUTH_TOKEN::"}
+          HealthCheck:
+            Command: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+            Interval: 15
+            Timeout: 5
+            Retries: 4
+            StartPeriod: 30
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref AppLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: web
+        - Name: nginx
+          Image: !Ref NginxImage
+          Essential: true
+          ReadonlyRootFilesystem: true
+          LinuxParameters:
+            Capabilities: {Drop: [ALL]}
+          MountPoints: [{SourceVolume: nginx-tmp, ContainerPath: /tmp}]
+          PortMappings: [{ContainerPort: 8080, Protocol: tcp}]
+          DependsOn: [{ContainerName: app, Condition: HEALTHY}]
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref AppLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: web
+
+  # Tâche d'exploitation lancée à la demande (création du compte BDD, init-db, create-admin).
+  # Seule à recevoir le compte maître RDS et le mot de passe initial de l'administrateur.
+  OpsTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: secureauth-ops
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: "256"
+      Memory: "512"
+      RuntimePlatform: {OperatingSystemFamily: LINUX, CpuArchitecture: X86_64}
+      ExecutionRoleArn: !If [CreateExecutionRole, !GetAtt ExecutionRole.Arn, !Ref ExecutionRoleArn]
+      Volumes:
+        - Name: ops-tmp
+      ContainerDefinitions:
+        - Name: app
+          Image: !Ref AppImage
+          Essential: true
+          ReadonlyRootFilesystem: true
+          LinuxParameters:
+            Capabilities: {Drop: [ALL]}
+          MountPoints: [{SourceVolume: ops-tmp, ContainerPath: /tmp}]
+          Environment:
+            - {Name: DB_HOST, Value: !GetAtt Database.Endpoint.Address}
+            - {Name: REDIS_HOST, Value: !GetAtt Redis.PrimaryEndPoint.Address}
+          Secrets:
+            - {Name: SECRET_KEY, ValueFrom: !Sub "${AppSecretArn}:SECRET_KEY::"}
+            - {Name: ENCRYPTION_KEY, ValueFrom: !Sub "${AppSecretArn}:ENCRYPTION_KEY::"}
+            - {Name: HMAC_KEY, ValueFrom: !Sub "${AppSecretArn}:HMAC_KEY::"}
+            - {Name: DB_PASSWORD, ValueFrom: !Sub "${AppSecretArn}:DB_PASSWORD::"}
+            - {Name: REDIS_AUTH_TOKEN, ValueFrom: !Sub "${AppSecretArn}:REDIS_AUTH_TOKEN::"}
+            - {Name: ADMIN_PASSWORD, ValueFrom: !Sub "${BootstrapSecretArn}:ADMIN_PASSWORD::"}
+            - {Name: DEMO_PASSWORD, ValueFrom: !Sub "${BootstrapSecretArn}:DEMO_PASSWORD::"}
+            - Name: MASTER_USERNAME
+              ValueFrom: !Sub
+                - "${Arn}:username::"
+                - Arn: !GetAtt Database.MasterUserSecret.SecretArn
+            - Name: MASTER_PASSWORD
+              ValueFrom: !Sub
+                - "${Arn}:password::"
+                - Arn: !GetAtt Database.MasterUserSecret.SecretArn
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref AppLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: ops
+
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn: HttpsListener
+    Properties:
+      ServiceName: secureauth-web
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref WebTaskDefinition
+      LaunchType: FARGATE
+      DesiredCount: !Ref DesiredCount
+      HealthCheckGracePeriodSeconds: 60
+      EnableExecuteCommand: false
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 100
+        MaximumPercent: 200
+        DeploymentCircuitBreaker: {Enable: true, Rollback: true}
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets: [!Ref AppSubnetA, !Ref AppSubnetB]
+          SecurityGroups: [!Ref AppSecurityGroup]
+      LoadBalancers:
+        - ContainerName: nginx
+          ContainerPort: 8080
+          TargetGroupArn: !Ref TargetGroup
+
+  # Mise à l'échelle automatique (seulement une fois les tâches web démarrées) : CPU moyen ciblé à 60 %
+  ScalableTarget:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Condition: WebTasksRunning
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: !Sub service/${Cluster}/${Service.Name}
+      MinCapacity: !Ref DesiredCount
+      MaxCapacity: !If [IsProduction, 4, 2]
+  CpuScalingPolicy:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Condition: WebTasksRunning
+    Properties:
+      PolicyName: secureauth-cpu-60
+      PolicyType: TargetTrackingScaling
+      ScalingTargetId: !Ref ScalableTarget
+      TargetTrackingScalingPolicyConfiguration:
+        TargetValue: 60
+        PredefinedMetricSpecification: {PredefinedMetricType: ECSServiceAverageCPUUtilization}
+        ScaleInCooldown: 120
+        ScaleOutCooldown: 60
+
+Outputs:
+  LoadBalancerDns:
+    Description: Nom DNS de l'ALB (cible du CNAME de votre domaine)
+    Value: !GetAtt LoadBalancer.DNSName
+  ClusterName:
+    Value: !Ref Cluster
+  OpsTaskDefinition:
+    Value: !Ref OpsTaskDefinition
+  AppSubnets:
+    Value: !Join [",", [!Ref AppSubnetA, !Ref AppSubnetB]]
+  AppSecurityGroup:
+    Value: !Ref AppSecurityGroup
+  DatabaseEndpoint:
+    Value: !GetAtt Database.Endpoint.Address

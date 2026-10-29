@@ -1,0 +1,285 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1440" viewBox="0 0 1800 1440">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
+<rect x="0" y="0" width="1800" height="1440" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1800" height="58" rx="0" fill="#232F3E" stroke="none" stroke-width="1.5"/>
+<text x="24" y="37" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="bold" fill="#fff" text-anchor="start">PROJECT: SecureAuth</text>
+<text x="262" y="37" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="normal" fill="#d5dbe3" text-anchor="start">— Secure AWS architecture (ECS Fargate) for a classified-document vault · corrected design</text>
+<rect x="16" y="74" width="176" height="816" rx="6" fill="#f7f8fa" stroke="#aab7c4" stroke-width="1.5"/>
+<text x="104" y="100" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="bold" fill="#16191f" text-anchor="middle">Internet</text>
+<circle cx="104" cy="186" r="15" fill="none" stroke="#16191f" stroke-width="2.5"/>
+<path d="M78,232 Q104,196 130,232" fill="none" stroke="#16191f" stroke-width="2.5"/>
+<text x="104" y="256" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="middle">Agents &amp; admin</text>
+<text x="104" y="274" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#545b64" text-anchor="middle">(browser)</text>
+<text x="104" y="300" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="middle">HTTPS only</text>
+<text x="104" y="318" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="middle">HTTP → 301</text>
+<rect x="206" y="74" width="1290" height="816" rx="6" fill="none" stroke="#232F3E" stroke-width="1.5"/>
+<text x="222" y="98" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#16191f" text-anchor="start">AWS Region us-east-1 (Learner Lab) · any region in production</text>
+<rect x="220" y="160" width="140" height="120" rx="6" fill="#fff5f6" stroke="#DD344C" stroke-width="1.5"/>
+<rect x="268" y="170" width="44" height="44" rx="8" fill="#DD344C" stroke="none" stroke-width="1.5"/>
+<text x="290.0" y="197.33333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">WAF</text>
+<text x="290" y="236" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="middle">AWS WAF</text>
+<text x="290" y="254" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="middle">managed rules</text>
+<text x="290" y="270" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="middle">+ rate limits</text>
+<circle cx="222" cy="162" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="222" y="167" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">1</text>
+<rect x="376" y="110" width="1106" height="768" rx="6" fill="none" stroke="#8C4FFF" stroke-width="2"/>
+<text x="392" y="132" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#8C4FFF" text-anchor="start">Amazon VPC 10.0.0.0/16  ·  2 Availability Zones</text>
+<rect x="392" y="142" width="528" height="726" rx="6" fill="none" stroke="#7f8b99" stroke-width="1.2" stroke-dasharray="7 5"/>
+<rect x="938" y="142" width="528" height="726" rx="6" fill="none" stroke="#7f8b99" stroke-width="1.2" stroke-dasharray="7 5"/>
+<text x="656" y="160" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#545b64" text-anchor="middle">Availability Zone A</text>
+<text x="1202" y="160" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#545b64" text-anchor="middle">Availability Zone B</text>
+<rect x="404" y="170" width="504" height="108" rx="6" fill="#EEF6E8" stroke="#7AA116" stroke-width="1.5"/>
+<text x="414" y="188" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#4d6b12" text-anchor="start">Public subnet 10.0.0.0/24</text>
+<rect x="404" y="292" width="504" height="300" rx="6" fill="#E8F2FA" stroke="#147EBA" stroke-width="1.5"/>
+<text x="414" y="310" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f5a87" text-anchor="start">Private app subnet 10.0.10.0/24</text>
+<rect x="404" y="606" width="504" height="250" rx="6" fill="#F7EEF9" stroke="#C925D1" stroke-width="1.5"/>
+<text x="414" y="624" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#8a1a90" text-anchor="start">Private data subnet 10.0.20.0/24</text>
+<rect x="950" y="170" width="504" height="108" rx="6" fill="#EEF6E8" stroke="#7AA116" stroke-width="1.5"/>
+<text x="960" y="188" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#4d6b12" text-anchor="start">Public subnet 10.0.1.0/24</text>
+<rect x="950" y="292" width="504" height="300" rx="6" fill="#E8F2FA" stroke="#147EBA" stroke-width="1.5"/>
+<text x="960" y="310" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f5a87" text-anchor="start">Private app subnet 10.0.11.0/24</text>
+<rect x="950" y="606" width="504" height="250" rx="6" fill="#F7EEF9" stroke="#C925D1" stroke-width="1.5"/>
+<text x="960" y="624" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#8a1a90" text-anchor="start">Private data subnet 10.0.21.0/24</text>
+<text x="420" y="262" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#DD344C" text-anchor="start">✗ no NAT Gateway</text>
+<text x="966" y="262" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#DD344C" text-anchor="start">✗ no NAT Gateway</text>
+<rect x="760" y="196" width="336" height="70" rx="6" fill="#fff" stroke="#8C4FFF" stroke-width="2"/>
+<rect x="772" y="209" width="44" height="44" rx="8" fill="#8C4FFF" stroke="none" stroke-width="1.5"/>
+<text x="794.0" y="236.33333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">ALB</text>
+<text x="826" y="224" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">Application Load Balancer</text>
+<text x="826" y="242" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">HTTPS :443 · TLS 1.2/1.3 only</text>
+<text x="826" y="258" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">HTTP :80 → 301 · bad headers dropped</text>
+<circle cx="762" cy="198" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="762" y="203" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">2</text>
+<rect x="1130" y="205" width="36" height="36" rx="8" fill="#DD344C" stroke="none" stroke-width="1.5"/>
+<text x="1148.0" y="228.33333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">ACM</text>
+<text x="1174" y="220" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#16191f" text-anchor="start">ACM certificate</text>
+<text x="1174" y="236" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">on the :443 listener</text>
+<line x1="1096" y1="230" x2="1128" y2="223" stroke="#DD344C" stroke-width="1.5" stroke-dasharray="4 3"/>
+<polyline points="150,220 218,220" fill="none" stroke="#16191f" stroke-width="2.2" marker-end="url(#arr)"/>
+<polyline points="360,220 758,220" fill="none" stroke="#16191f" stroke-width="2.2" marker-end="url(#arr)"/>
+<rect x="500.24" y="204" width="119.52000000000001" height="20" rx="4" fill="#fff" stroke="#c9ced6" stroke-width="1"/>
+<text x="560" y="217" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#16191f" text-anchor="middle">HTTPS (filtered)</text>
+<rect x="416" y="330" width="1038" height="166" rx="8" fill="none" stroke="#ED7100" stroke-width="1.8" stroke-dasharray="8 5"/>
+<text x="430" y="348" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#a14d00" text-anchor="start">Amazon ECS cluster (AWS Fargate)  ·  auto-scaling 2–4 tasks on CPU 60 %</text>
+<circle cx="418" cy="332" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="418" y="337" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">4</text>
+<rect x="430" y="358" width="462" height="128" rx="6" fill="#fff" stroke="#ED7100" stroke-width="1.5"/>
+<text x="442" y="376" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#a14d00" text-anchor="start">Fargate task  ·  no public IP</text>
+<rect x="444" y="386" width="196" height="54" rx="6" fill="#fff8f0" stroke="#ED7100" stroke-width="1.5"/>
+<rect x="452" y="392" width="42" height="42" rx="8" fill="#009639" stroke="none" stroke-width="1.5"/>
+<text x="473.0" y="418.3333333333333" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">NGX</text>
+<text x="502" y="408" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#16191f" text-anchor="start">Nginx sidecar :8080</text>
+<text x="502" y="424" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">headers · rate limit</text>
+<text x="502" y="437" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">real client IP</text>
+<rect x="680" y="386" width="198" height="54" rx="6" fill="#fff8f0" stroke="#ED7100" stroke-width="1.5"/>
+<rect x="688" y="392" width="42" height="42" rx="8" fill="#ED7100" stroke="none" stroke-width="1.5"/>
+<text x="709.0" y="418.3333333333333" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">APP</text>
+<text x="738" y="408" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#16191f" text-anchor="start">Flask + Gunicorn</text>
+<text x="738" y="424" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">127.0.0.1:8000</text>
+<text x="738" y="437" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">Argon2id · AES-GCM</text>
+<polyline points="640,413 678,413" fill="none" stroke="#16191f" stroke-width="1.8" marker-end="url(#arr)"/>
+<text x="661" y="476" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="middle">read-only root FS · non-root · all capabilities dropped · IAM task role = 0 permissions</text>
+<rect x="976" y="358" width="462" height="128" rx="6" fill="#fff" stroke="#ED7100" stroke-width="1.5"/>
+<text x="988" y="376" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#a14d00" text-anchor="start">Fargate task  ·  no public IP</text>
+<rect x="990" y="386" width="196" height="54" rx="6" fill="#fff8f0" stroke="#ED7100" stroke-width="1.5"/>
+<rect x="998" y="392" width="42" height="42" rx="8" fill="#009639" stroke="none" stroke-width="1.5"/>
+<text x="1019.0" y="418.3333333333333" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">NGX</text>
+<text x="1048" y="408" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#16191f" text-anchor="start">Nginx sidecar :8080</text>
+<text x="1048" y="424" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">headers · rate limit</text>
+<text x="1048" y="437" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">real client IP</text>
+<rect x="1226" y="386" width="198" height="54" rx="6" fill="#fff8f0" stroke="#ED7100" stroke-width="1.5"/>
+<rect x="1234" y="392" width="42" height="42" rx="8" fill="#ED7100" stroke="none" stroke-width="1.5"/>
+<text x="1255.0" y="418.3333333333333" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">APP</text>
+<text x="1284" y="408" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#16191f" text-anchor="start">Flask + Gunicorn</text>
+<text x="1284" y="424" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">127.0.0.1:8000</text>
+<text x="1284" y="437" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">Argon2id · AES-GCM</text>
+<polyline points="1186,413 1224,413" fill="none" stroke="#16191f" stroke-width="1.8" marker-end="url(#arr)"/>
+<text x="1207" y="476" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="middle">read-only root FS · non-root · all capabilities dropped · IAM task role = 0 permissions</text>
+<circle cx="446" cy="388" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="446" y="393" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">3</text>
+<polyline points="860,266 860,286 625,286 625,384" fill="none" stroke="#8C4FFF" stroke-width="2.2" marker-end="url(#arr)"/>
+<polyline points="1000,266 1000,286 1165,286 1165,384" fill="none" stroke="#8C4FFF" stroke-width="2.2" marker-end="url(#arr)"/>
+<rect x="635.08" y="279" width="159.84" height="19" rx="4" fill="#fff" stroke="#8C4FFF" stroke-width="1"/>
+<text x="715" y="291" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#16191f" text-anchor="middle">HTTP :8080 · ALB SG only</text>
+<circle cx="820" cy="286" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="820" y="291" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">8</text>
+<rect x="416" y="516" width="1038" height="62" rx="6" fill="#f4f0ff" stroke="#8C4FFF" stroke-width="1.5"/>
+<rect x="830" y="525" width="44" height="44" rx="8" fill="#8C4FFF" stroke="none" stroke-width="1.5"/>
+<text x="852.0" y="552.3333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">VPCE</text>
+<text x="884" y="543" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#5a2fc2" text-anchor="start">VPC endpoints (private access to AWS APIs, no Internet)</text>
+<text x="884" y="562" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">Interface: ECR (api, dkr) · CloudWatch Logs · Secrets Manager · Gateway: S3</text>
+<circle cx="418" cy="518" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="418" y="523" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">5</text>
+<polyline points="1454,546 1508,546" fill="none" stroke="#8C4FFF" stroke-width="2.2" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<rect x="424" y="640" width="228" height="142" rx="6" fill="#fff" stroke="#C925D1" stroke-width="1.8"/>
+<rect x="436" y="652" width="44" height="44" rx="8" fill="#C925D1" stroke="none" stroke-width="1.5"/>
+<text x="458.0" y="679.3333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">RDS</text>
+<text x="488" y="668" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">RDS MariaDB 11.4</text>
+<text x="488" y="686" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">primary</text>
+<text x="436" y="718" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">TLS required · KMS at rest</text>
+<text x="436" y="736" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">backups 7 days · user w/o DROP</text>
+<text x="436" y="762" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#8a1a90" text-anchor="start">documents AES-256-GCM</text>
+<text x="436" y="776" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">encrypted by the app first</text>
+<rect x="670" y="640" width="228" height="142" rx="6" fill="#fff" stroke="#C7131F" stroke-width="1.8"/>
+<rect x="682" y="652" width="44" height="44" rx="8" fill="#C7131F" stroke="none" stroke-width="1.5"/>
+<text x="704.0" y="678.6666666666666" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">REDIS</text>
+<text x="734" y="668" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">ElastiCache Redis 7</text>
+<text x="734" y="686" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">primary</text>
+<text x="682" y="718" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">sessions + rate counters</text>
+<text x="682" y="736" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">TLS + AUTH token · KMS</text>
+<rect x="970" y="640" width="228" height="142" rx="6" fill="#fff" stroke="#C925D1" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="982" y="652" width="44" height="44" rx="8" fill="#C925D1" stroke="none" stroke-width="1.5"/>
+<text x="1004.0" y="679.3333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">RDS</text>
+<text x="1034" y="668" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">RDS standby</text>
+<text x="1034" y="686" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">Multi-AZ (option)</text>
+<text x="982" y="718" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">automatic failover</text>
+<text x="982" y="736" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">same encryption</text>
+<rect x="1216" y="640" width="228" height="142" rx="6" fill="#fff" stroke="#C7131F" stroke-width="1.8" stroke-dasharray="6 4"/>
+<rect x="1228" y="652" width="44" height="44" rx="8" fill="#C7131F" stroke="none" stroke-width="1.5"/>
+<text x="1250.0" y="678.6666666666666" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">REDIS</text>
+<text x="1280" y="668" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">Redis replica</text>
+<text x="1280" y="686" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">Multi-AZ (option)</text>
+<text x="1228" y="718" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">automatic failover</text>
+<text x="1228" y="736" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">same encryption</text>
+<circle cx="426" cy="642" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="426" y="647" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">6</text>
+<circle cx="672" cy="642" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="672" y="647" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">7</text>
+<line x1="652" y1="800" x2="1084" y2="800" stroke="#C925D1" stroke-width="1.6" stroke-dasharray="6 4"/>
+<line x1="652" y1="790" x2="652" y2="800" stroke="#C925D1" stroke-width="1.6"/>
+<polyline points="1084,800 1084,784" fill="none" stroke="#C925D1" stroke-width="1.6" marker-end="url(#arr)"/>
+<text x="660" y="818" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">synchronous replication (when DbMultiAZ=true)</text>
+<polyline points="620,486 620,638" fill="none" stroke="#C925D1" stroke-width="2.2" marker-end="url(#arr)"/>
+<polyline points="800,486 800,638" fill="none" stroke="#C7131F" stroke-width="2.2" marker-end="url(#arr)"/>
+<rect x="586.28" y="589" width="67.44" height="19" rx="4" fill="#fff" stroke="#C925D1" stroke-width="1"/>
+<text x="620" y="601" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#16191f" text-anchor="middle">TLS :3306</text>
+<rect x="766.28" y="589" width="67.44" height="19" rx="4" fill="#fff" stroke="#C7131F" stroke-width="1"/>
+<text x="800" y="601" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#16191f" text-anchor="middle">TLS :6379</text>
+<rect x="26" y="806" width="156" height="70" rx="6" fill="#fff" stroke="#c9ced6" stroke-width="1"/>
+<line x1="36" y1="828" x2="66" y2="828" stroke="#16191f" stroke-width="2.2"/>
+<text x="72" y="832" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">request path</text>
+<line x1="36" y1="856" x2="66" y2="856" stroke="#8C4FFF" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="72" y="860" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">AWS API (private)</text>
+<rect x="1510" y="74" width="274" height="816" rx="6" fill="#f7f8fa" stroke="#aab7c4" stroke-width="1.5"/>
+<text x="1647" y="100" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="bold" fill="#16191f" text-anchor="middle">Security &amp; monitoring</text>
+<rect x="1524" y="118" width="40" height="40" rx="8" fill="#DD344C" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="143.33333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">IAM</text>
+<text x="1574" y="135" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">IAM</text>
+<text x="1574" y="152" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">least-privilege roles, MFA</text>
+<rect x="1524" y="180" width="40" height="40" rx="8" fill="#DD344C" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="205.33333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">KMS</text>
+<text x="1574" y="197" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">AWS KMS</text>
+<text x="1574" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">customer key, rotation on</text>
+<rect x="1524" y="242" width="40" height="40" rx="8" fill="#DD344C" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="267.3333333333333" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">SM</text>
+<text x="1574" y="259" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">Secrets Manager</text>
+<text x="1574" y="276" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">keys &amp; passwords injected</text>
+<rect x="1524" y="304" width="40" height="40" rx="8" fill="#DD344C" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="329.3333333333333" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">ACM</text>
+<text x="1574" y="321" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">ACM</text>
+<text x="1574" y="338" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">public TLS certificate</text>
+<rect x="1524" y="366" width="40" height="40" rx="8" fill="#ED7100" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="391.3333333333333" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">ECR</text>
+<text x="1574" y="383" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">Amazon ECR</text>
+<text x="1574" y="400" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">immutable, scan on push</text>
+<rect x="1524" y="428" width="40" height="40" rx="8" fill="#E7157B" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="453.3333333333333" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">CW</text>
+<text x="1574" y="445" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">CloudWatch</text>
+<text x="1574" y="462" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">logs 90 d · flow logs · WAF</text>
+<rect x="1524" y="490" width="40" height="40" rx="8" fill="#E7157B" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="515.3333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">CT</text>
+<text x="1574" y="507" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">CloudTrail</text>
+<text x="1574" y="524" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">API audit, log validation</text>
+<rect x="1524" y="552" width="40" height="40" rx="8" fill="#DD344C" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="577.3333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">GD</text>
+<text x="1574" y="569" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">GuardDuty</text>
+<text x="1574" y="586" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">threat detection</text>
+<rect x="1524" y="614" width="40" height="40" rx="8" fill="#DD344C" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="639.3333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">SH</text>
+<text x="1574" y="631" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">Security Hub</text>
+<text x="1574" y="648" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">AWS best-practice score</text>
+<rect x="1524" y="676" width="40" height="40" rx="8" fill="#E7157B" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="701.3333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">CFG</text>
+<text x="1574" y="693" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">AWS Config</text>
+<text x="1574" y="710" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">configuration history</text>
+<rect x="1524" y="738" width="40" height="40" rx="8" fill="#1A9C8C" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="763.3333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">TRV</text>
+<text x="1574" y="755" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">Trivy (open source)</text>
+<text x="1574" y="772" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">CVE + IaC scan before push</text>
+<rect x="1524" y="800" width="40" height="40" rx="8" fill="#1A9C8C" stroke="none" stroke-width="1.5"/>
+<text x="1544.0" y="825.3333333333334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">PRW</text>
+<text x="1574" y="817" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16191f" text-anchor="start">Prowler (open source)</text>
+<text x="1574" y="834" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#545b64" text-anchor="start">account audit: public/shared</text>
+<circle cx="1512" cy="242" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="1512" y="247" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">9</text>
+<circle cx="1512" cy="490" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="1512" y="495" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">10</text>
+<rect x="16" y="904" width="1768" height="404" rx="6" fill="#fbfbfc" stroke="#aab7c4" stroke-width="1.5"/>
+<text x="32" y="932" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="bold" fill="#16191f" text-anchor="start">How each layer protects the platform</text>
+<circle cx="48" cy="961" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="48" y="966" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">1</text>
+<text x="70" y="966" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">AWS WAF</text>
+<text x="70" y="985" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">AWS managed rules: IP reputation, known bad inputs, OWASP common rules, SQL injection.</text>
+<text x="70" y="1003" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Rate limits per IP: 100 requests / 5 min on /auth/*, 2 000 / 5 min overall. Logs with session cookie redacted.</text>
+<circle cx="48" cy="1027" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="48" y="1032" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">2</text>
+<text x="70" y="1032" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">ALB + ACM</text>
+<text x="70" y="1051" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Only entry point. HTTPS with an ACM certificate, policy TLS 1.2/1.3; port 80 only redirects (301).</text>
+<text x="70" y="1069" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Drops malformed headers and blocks HTTP desync (request smuggling).</text>
+<circle cx="48" cy="1093" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="48" y="1098" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">3</text>
+<text x="70" y="1098" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">Nginx sidecar</text>
+<text x="70" y="1117" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Adds CSP, HSTS (1 year), X-Frame-Options, nosniff; 30 POST/min on login, 2 MB body (10 MB upload).</text>
+<text x="70" y="1135" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Trusts X-Forwarded-For only from the VPC, so audit log and lockout see the real client IP.</text>
+<circle cx="48" cy="1159" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="48" y="1164" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">4</text>
+<text x="70" y="1164" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">Fargate tasks</text>
+<text x="70" y="1183" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Private subnets, no public IP. Gunicorn listens on 127.0.0.1 only. Read-only filesystem, non-root user,</text>
+<text x="70" y="1201" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">all Linux capabilities dropped. The task IAM role has zero permissions: a compromised app cannot call AWS.</text>
+<circle cx="48" cy="1225" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="48" y="1230" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">5</text>
+<text x="70" y="1230" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">No Internet egress</text>
+<text x="70" y="1249" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Private subnets have no route to the Internet (no NAT Gateway): no exfiltration or C2 path.</text>
+<text x="70" y="1267" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">ECR, CloudWatch Logs, Secrets Manager and S3 are reached through VPC endpoints.</text>
+<circle cx="926" cy="961" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="926" y="966" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">6</text>
+<text x="948" y="966" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">RDS MariaDB</text>
+<text x="948" y="985" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Isolated data subnets, TLS mandatory (require_secure_transport), KMS encryption, 7-day backups.</text>
+<text x="948" y="1003" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">App user limited to its database, no DROP. Files are AES-256-GCM encrypted by the app before storage.</text>
+<circle cx="926" cy="1027" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="926" y="1032" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">7</text>
+<text x="948" y="1032" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">ElastiCache Redis</text>
+<text x="948" y="1051" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Server-side sessions and shared rate-limit counters (lockout works across all tasks).</text>
+<text x="948" y="1069" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">TLS in transit + AUTH token, encrypted at rest with the KMS key.</text>
+<circle cx="926" cy="1093" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="926" y="1098" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">8</text>
+<text x="948" y="1098" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">Security groups chain</text>
+<text x="948" y="1117" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Internet → ALB 443/80 → tasks 8080 → RDS 3306 / Redis 6379 / endpoints 443.</text>
+<text x="948" y="1135" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">Each tier accepts traffic only from the previous one; RDS and Redis have no outbound rules.</text>
+<circle cx="926" cy="1159" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="926" y="1164" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">9</text>
+<text x="948" y="1164" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">Secrets &amp; keys</text>
+<text x="948" y="1183" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">SECRET_KEY, ENCRYPTION_KEY, HMAC_KEY and DB/Redis passwords live in Secrets Manager (KMS),</text>
+<text x="948" y="1201" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">injected at task start, never in the image or Git. RDS master password is used only by the one-off ops task.</text>
+<circle cx="926" cy="1225" r="13" fill="#232F3E" stroke="#fff" stroke-width="2"/>
+<text x="926" y="1230" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">10</text>
+<text x="948" y="1230" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#16191f" text-anchor="start">Detection &amp; audit</text>
+<text x="948" y="1249" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">CloudTrail, GuardDuty, Security Hub and Config watch the account. Open-source Trivy scans images and</text>
+<text x="948" y="1267" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#333a44" text-anchor="start">IaC before push; Prowler audits for public or shared resources. Logs kept 90 days + app HMAC audit chain.</text>
+<rect x="16" y="1322" width="1768" height="104" rx="6" fill="#fff7f7" stroke="#DD344C" stroke-width="1.5"/>
+<text x="32" y="1348" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="bold" fill="#a3172b" text-anchor="start">Changes from the original diagram</text>
+<text x="32" y="1378" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#a3172b" text-anchor="start">✗ Amazon Cognito</text>
+<text x="32" y="1398" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">SecureAuth is itself the identity system</text>
+<text x="32" y="1415" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">(Argon2id, lockout, audit)</text>
+<text x="384" y="1378" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#a3172b" text-anchor="start">✗ S3 presigned URLs</text>
+<text x="384" y="1398" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">a bearer link would bypass clearance checks and</text>
+<text x="384" y="1415" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">download audit</text>
+<text x="736" y="1378" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#a3172b" text-anchor="start">✗ NAT Gateway</text>
+<text x="736" y="1398" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">the app needs no Internet; replaced by VPC</text>
+<text x="736" y="1415" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">endpoints</text>
+<text x="1088" y="1378" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#a3172b" text-anchor="start">✗ RDS read replicas</text>
+<text x="1088" y="1398" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">never used by the app; Multi-AZ standby instead</text>
+<text x="1440" y="1378" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#1d7a33" text-anchor="start">+ ElastiCache Redis</text>
+<text x="1440" y="1398" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">missing: required for sessions and rate</text>
+<text x="1440" y="1415" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#545b64" text-anchor="start">limiting</text>
+</svg>
