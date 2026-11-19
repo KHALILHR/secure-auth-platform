@@ -85,8 +85,8 @@ Approximate prices, `us-east-1`, billed per hour **while the stack exists**:
 | VPC interface endpoints (4 services) | $0.96 (1 AZ) | $1.92 (2 AZ) |
 | Fargate 0.5 vCPU / 1 GB | $0.59 (1 task) | $1.19 (2 tasks) |
 | ALB | $0.55 | $0.55 |
-| RDS db.t4g.micro + 20 GB | $0.46 | $0.46 (×2 with Multi-AZ) |
-| ElastiCache cache.t4g.micro | $0.38 | $0.38 (×2 with Multi-AZ) |
+| RDS db.t3.micro + 20 GB | $0.49 | $0.49 (×2 with Multi-AZ) |
+| ElastiCache cache.t3.micro | $0.41 | $0.41 (×2 with Multi-AZ) |
 | WAF (ACL + 6 rules) | $0.37 | $0.37 |
 | Container Insights | off | ≈ $0.50 |
 | KMS, secrets, logs, CloudTrail | ≈ $0.15 | ≈ $0.15 |
@@ -326,7 +326,9 @@ aws cloudformation deploy --stack-name secureauth \
 ```
 
 **[prod]** add `DbMultiAZ=true DeletionProtection=true` (Multi-AZ doubles RDS and ElastiCache cost;
-deletion protection must be set back to `false` before tear-down).
+deletion protection must be set back to `false` before tear-down). The default classes `db.t3.micro` /
+`cache.t3.micro` are the ones the Learner Lab allows; outside the lab, `DbInstanceClass=db.t4g.micro
+CacheNodeType=cache.t4g.micro` (Graviton) are about 10 % cheaper.
 
 If it fails: CloudFormation console → stack `secureauth` → **Events**, first `CREATE_FAILED` line.
 
@@ -342,7 +344,10 @@ bash deploy/aws/ops.sh 'flask --app wsgi verify-audit'
 ```
 
 1. `bootstrap_db.py` uses the RDS master account (secret managed by RDS) to create `secureauth_app`:
-   rights limited to the `secureauth` database, no `DROP`, TLS mandatory.
+   rights limited to the `secureauth` database, no `DROP`, TLS mandatory. It also forces the database
+   to `utf8mb4` (RDS creates it in `latin1` otherwise, unlike the local stack). Its last line must read
+   `OK : compte secureauth_app prêt sur la base secureauth (utf8mb4 / utf8mb4_unicode_ci, …)`; run it
+   **before** `init-db`, since the character set only applies to tables created afterwards.
 2. `init-db` creates the tables and the audit chain head.
 3. `create-admin` reads the password from the bootstrap secret **inside** the task. The single quotes
    matter: `$ADMIN_PASSWORD` must not expand on your machine. Replace the email with yours.
@@ -491,7 +496,7 @@ longer need them.
 | Task stops with `Permission denied` on `/tmp` | Fargate mounted the `/tmp` volume without the image's permissions. Report it; temporary fallback: `ReadonlyRootFilesystem: false` for the affected container. |
 | ALB returns 502/503 | No healthy task. `aws logs tail /secureauth/ecs --since 15m`. `/health` reports `degraded` when the DB account (§11 step 1) or Redis is unreachable. |
 | `Access denied for user 'secureauth_app'` | Run `bash deploy/aws/ops.sh 'python /srv/bootstrap_db.py'` again (idempotent; it resets the password from the secret). |
-| A legitimate request returns 403 | WAF false positive. Find the `terminatingRuleId` in `aws-waf-logs-secureauth`, then override that rule to `Count` in `secureauth.yaml`. |
+| A legitimate request returns 403 | WAF false positive. Find the `terminatingRuleId` in `aws-waf-logs-secureauth`, then override that rule to `Count` in `secureauth.yaml`. The XSS/SQLi body rules already skip `/documents/upload` (binary files) and `/documents/new` (document text may contain code or SQL; the app escapes it). |
 | `ExpiredToken` / `InvalidClientTokenId` | **[lab]** The session credentials expired: paste the new *AWS CLI* block into `~/.aws/credentials`. |
 | `explicit deny` on any create action | **[lab]** Wrong region: only `us-east-1` and `us-west-2` are allowed. |
 | Paths like `C:/Program Files/Git/secureauth/ecs` in errors | `export MSYS_NO_PATHCONV=1` is missing in Git Bash. |
