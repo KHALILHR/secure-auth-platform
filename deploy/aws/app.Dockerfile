@@ -5,6 +5,9 @@ ARG BASE_IMAGE=secureauth-app:base
 FROM ${BASE_IMAGE}
 
 USER root
+# Correctifs Debian publiés après la construction de l'image python:3.12-slim (comme apk upgrade côté Nginx) :
+# Trivy refuse sinon de pousser une image ayant une CVE HIGH/CRITICAL corrigeable (ex. zlib1g, CVE-2026-85091).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # Autorité de certification RDS : PyMySQL vérifie le certificat du serveur (connexion TLS obligatoire)
 ADD https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /srv/rds-ca.pem
 COPY entrypoint.sh /usr/local/bin/aws-entrypoint
