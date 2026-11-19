@@ -14,6 +14,11 @@ COPY entrypoint.sh /usr/local/bin/aws-entrypoint
 COPY bootstrap_db.py /srv/bootstrap_db.py
 # ADD d'une URL crée un fichier 600 appartenant à root : on le rend lisible par appuser
 RUN chmod 644 /srv/rds-ca.pem /srv/bootstrap_db.py && chmod 755 /usr/local/bin/aws-entrypoint
+# Fargate monte le volume /tmp de la tâche (racine en lecture seule) avec root:root 0755 par défaut, donc
+# inaccessible à appuser (Gunicorn ne démarre pas, les dépôts de fichiers échouent). Déclaré en VOLUME, il
+# reprend le contenu et le propriétaire du /tmp de l'image ; containerPath doit être exactement /tmp.
+RUN chown appuser:appuser /tmp && chmod 1777 /tmp
+VOLUME ["/tmp"]
 USER appuser
 
 ENTRYPOINT ["aws-entrypoint"]

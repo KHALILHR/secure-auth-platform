@@ -493,7 +493,7 @@ longer need them.
 | Symptom | Cause / fix |
 |---|---|
 | Task stops with `ResourceInitializationError: unable to pull secrets or registry auth` | A VPC endpoint or its security group is missing, or the secret ARN/key is wrong. Check the endpoints in the VPC console and the secret JSON keys. |
-| Task stops with `Permission denied` on `/tmp` | Fargate mounted the `/tmp` volume without the image's permissions. Report it; temporary fallback: `ReadonlyRootFilesystem: false` for the affected container. |
+| Task stops with `Permission denied` on `/tmp` (e.g. `/tmp/wgunicorn-…`) | Fargate creates the `/tmp` volume as `root:root 0755` unless the image declares it: both AWS Dockerfiles `chown` `/tmp` to their user and declare `VOLUME ["/tmp"]`, which Fargate copies into the volume. Check that the images were built from these Dockerfiles and that `containerPath` is exactly `/tmp`. |
 | ALB returns 502/503 | No healthy task. `aws logs tail /secureauth/ecs --since 15m`. `/health` reports `degraded` when the DB account (§11 step 1) or Redis is unreachable. |
 | `Access denied for user 'secureauth_app'` | Run `bash deploy/aws/ops.sh 'python /srv/bootstrap_db.py'` again (idempotent; it resets the password from the secret). |
 | A legitimate request returns 403 | WAF false positive. Find the `terminatingRuleId` in `aws-waf-logs-secureauth`, then override that rule to `Count` in `secureauth.yaml`. The XSS/SQLi body rules already skip `/documents/upload` (binary files) and `/documents/new` (document text may contain code or SQL; the app escapes it). |
