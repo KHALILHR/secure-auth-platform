@@ -28,6 +28,14 @@ for image in "$@"; do
     --ignore-unfixed --exit-code 1 "$image" || status=1
 done
 
+echo "===== Template CloudFormation : ASCII uniquement"
+# L'API CloudFormation renvoie « ? » pour tout caractère non ASCII du template (description, commentaires) :
+# les accents s'afficheraient « ?? » dans la console. Écrire le template sans accents.
+if LC_ALL=C grep -n $'[\x80-\xff]' deploy/aws/secureauth.yaml; then
+  echo "Caractères non ASCII dans deploy/aws/secureauth.yaml (lignes ci-dessus)." >&2
+  status=1
+fi
+
 echo "===== Configuration : Dockerfiles et CloudFormation"
 # « trivy config » n'accepte ni --no-progress ni --db-repository : seulement le délai
 docker run --rm -v trivy-cache:/root/.cache/ -v "$SRC:/src:ro" "$TRIVY" config --timeout 30m \

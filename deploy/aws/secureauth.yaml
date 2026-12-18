@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  SecureAuth sur AWS - ECS Fargate derrière ALB + WAF, RDS MariaDB 11.4 et ElastiCache Redis 7 chiffrés,
-  sous-réseaux privés sans accès Internet (points de terminaison VPC), secrets dans Secrets Manager.
+  SecureAuth sur AWS - ECS Fargate derriere ALB + WAF, RDS MariaDB 11.4 et ElastiCache Redis 7 chiffres,
+  sous-reseaux prives sans acces Internet (points de terminaison VPC), secrets dans Secrets Manager.
 
 Parameters:
   Profile:
@@ -9,51 +9,51 @@ Parameters:
     Default: lab
     AllowedValues: [lab, production]
     Description: >-
-      lab = coût réduit (points de terminaison VPC dans 1 AZ, Container Insights coupé, 2 tâches max) ;
-      production = points de terminaison dans 2 AZ, Container Insights, jusqu'à 4 tâches.
+      lab = cout reduit (points de terminaison VPC dans 1 AZ, Container Insights coupe, 2 taches max) ;
+      production = points de terminaison dans 2 AZ, Container Insights, jusqu'a 4 taches.
   ExecutionRoleArn:
     Type: String
     Default: ""
     Description: >-
-      Rôle d'exécution ECS existant (AWS Academy Learner Lab : ARN de LabRole, car iam:CreateRole y est
-      interdit). Vide = la pile crée un rôle d'exécution limité aux secrets de SecureAuth.
+      Role d'execution ECS existant (AWS Academy Learner Lab : ARN de LabRole, car iam:CreateRole y est
+      interdit). Vide = la pile cree un role d'execution limite aux secrets de SecureAuth.
   S3PrefixListId:
     Type: String
     AllowedPattern: "^pl-[0-9a-f]+$"
     Description: >-
-      Liste de préfixes S3 de la région (aws ec2 describe-prefix-lists --filters
-      Name=prefix-list-name,Values=com.amazonaws.<région>.s3) : seule sortie autorisée hors du VPC, pour les couches ECR.
+      Liste de prefixes S3 de la region (aws ec2 describe-prefix-lists --filters
+      Name=prefix-list-name,Values=com.amazonaws.<region>.s3) : seule sortie autorisee hors du VPC, pour les couches ECR.
   CertificateArn:
     Type: String
-    Description: Certificat ACM (même région que la pile) - émis pour votre domaine, ou importé depuis la mini-PKI
+    Description: Certificat ACM (meme region que la pile) - emis pour votre domaine, ou importe depuis la mini-PKI
   AppImage:
     Type: String
-    Description: Image ECR de l'application (…/secureauth-app:<tag>)
+    Description: Image ECR de l'application (.../secureauth-app:<tag>)
   NginxImage:
     Type: String
-    Description: Image ECR du sidecar Nginx (…/secureauth-nginx:<tag>)
+    Description: Image ECR du sidecar Nginx (.../secureauth-nginx:<tag>)
   AppSecretArn:
     Type: String
     Description: Secret secureauth/app (SECRET_KEY, ENCRYPTION_KEY, HMAC_KEY, DB_PASSWORD, REDIS_AUTH_TOKEN)
   BootstrapSecretArn:
     Type: String
-    Description: Secret secureauth/bootstrap (ADMIN_PASSWORD, DEMO_PASSWORD), lu uniquement par la tâche d'exploitation
+    Description: Secret secureauth/bootstrap (ADMIN_PASSWORD, DEMO_PASSWORD), lu uniquement par la tache d'exploitation
   KmsKeyArn:
     Type: String
-    Description: Clé KMS gérée par le client (alias/secureauth)
+    Description: Cle KMS geree par le client (alias/secureauth)
   DesiredCount:
     Type: Number
     Default: 0
     MinValue: 0
     MaxValue: 4
-    Description: Nombre de tâches web. 0 à la création (la base n'est pas encore initialisée), puis 1 (lab) ou 2 (production).
+    Description: Nombre de taches web. 0 a la creation (la base n'est pas encore initialisee), puis 1 (lab) ou 2 (production).
   DbMultiAZ:
     Type: String
     Default: "false"
     AllowedValues: ["true", "false"]
-    Description: RDS en Multi-AZ (true en production ; double le coût de la base)
-  # Familles t3 par défaut : seules garanties par le AWS Academy Learner Lab (micro à medium).
-  # En production, db.t4g.micro / cache.t4g.micro (Graviton) coûtent environ 10 % de moins.
+    Description: RDS en Multi-AZ (true en production ; double le cout de la base)
+  # Familles t3 par defaut : seules garanties par le AWS Academy Learner Lab (micro a medium).
+  # En production, db.t4g.micro / cache.t4g.micro (Graviton) coutent environ 10 % de moins.
   DbInstanceClass:
     Type: String
     Default: db.t3.micro
@@ -73,7 +73,7 @@ Conditions:
   CreateExecutionRole: !Equals [!Ref ExecutionRoleArn, ""]
 
 Resources:
-  # ---------------------------------------------------------------- Réseau
+  # ---------------------------------------------------------------- Reseau
   Vpc:
     Type: AWS::EC2::VPC
     Properties:
@@ -155,7 +155,7 @@ Resources:
       SubnetId: !Ref PublicSubnetB
       RouteTableId: !Ref PublicRouteTable
 
-  # Sous-réseaux privés : AUCUNE route vers Internet (ni NAT ni passerelle). ECR, CloudWatch Logs et
+  # Sous-reseaux prives : AUCUNE route vers Internet (ni NAT ni passerelle). ECR, CloudWatch Logs et
   # Secrets Manager sont joints par des points de terminaison VPC ; S3 (couches ECR) par une passerelle.
   PrivateRouteTable:
     Type: AWS::EC2::RouteTable
@@ -201,7 +201,7 @@ Resources:
           ToPort: 443
           SourceSecurityGroupId: !Ref AppSecurityGroup
 
-  # Profil lab : une seule interface par service (AZ A) ; les tâches de l'AZ B l'atteignent à travers le VPC.
+  # Profil lab : une seule interface par service (AZ A) ; les taches de l'AZ B l'atteignent a travers le VPC.
   EcrApiEndpoint:
     Type: AWS::EC2::VPCEndpoint
     Properties:
@@ -239,9 +239,9 @@ Resources:
       SubnetIds: !If [IsProduction, [!Ref AppSubnetA, !Ref AppSubnetB], [!Ref AppSubnetA]]
       SecurityGroupIds: [!Ref EndpointSecurityGroup]
 
-  # Journaux de flux VPC : trace de toutes les connexions acceptées et refusées. Destination S3 : aucun
-  # rôle IAM nécessaire (iam:CreateRole est interdit dans le Learner Lab). Le compartiment est conservé à la
-  # suppression de la pile (il n'est pas vide) ; ses objets expirent après 90 jours.
+  # Journaux de flux VPC : trace de toutes les connexions acceptees et refusees. Destination S3 : aucun
+  # role IAM necessaire (iam:CreateRole est interdit dans le Learner Lab). Le compartiment est conserve a la
+  # suppression de la pile (il n'est pas vide) ; ses objets expirent apres 90 jours.
   FlowLogBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
@@ -296,7 +296,7 @@ Resources:
       LogDestinationType: s3
       LogDestination: !GetAtt FlowLogBucket.Arn
 
-  # ---------------------------------------------------------------- Groupes de sécurité (chaîne stricte)
+  # ---------------------------------------------------------------- Groupes de securite (chaine stricte)
   AlbSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
@@ -305,7 +305,7 @@ Resources:
       SecurityGroupIngress:
         - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
         - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
-      # Règle factice : supprime la sortie « tout autorisé » par défaut ; seule AlbToAppEgress (8080) reste
+      # Regle factice : supprime la sortie "tout autorise" par defaut ; seule AlbToAppEgress (8080) reste
       SecurityGroupEgress:
         - {IpProtocol: "-1", CidrIp: 127.0.0.1/32}
 
@@ -320,7 +320,7 @@ Resources:
           ToPort: 8080
           SourceSecurityGroupId: !Ref AlbSecurityGroup
       # 443 : uniquement les points de terminaison VPC (adresses du VPC) et S3 via la passerelle (liste de
-      # préfixes gérée par AWS). Aucune autre destination, même si une route Internet était ajoutée par erreur.
+      # prefixes geree par AWS). Aucune autre destination, meme si une route Internet etait ajoutee par erreur.
       SecurityGroupEgress:
         - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 10.0.0.0/16}
         - {IpProtocol: tcp, FromPort: 443, ToPort: 443, DestinationPrefixListId: !Ref S3PrefixListId}
@@ -376,7 +376,7 @@ Resources:
       SecurityGroupEgress:
         - {IpProtocol: "-1", CidrIp: 127.0.0.1/32}
 
-  # ---------------------------------------------------------------- Base de données (RDS MariaDB)
+  # ---------------------------------------------------------------- Base de donnees (RDS MariaDB)
   DbSubnetGroup:
     Type: AWS::RDS::DBSubnetGroup
     Properties:
@@ -390,8 +390,8 @@ Resources:
       Family: mariadb11.4
       Parameters:
         require_secure_transport: "1"
-        # MariaDB 11.4 sur RDS est en latin1 par défaut, et RDS crée lui-même la base (DBName) : sans ces
-        # deux lignes, toutes les tables seraient en latin1, contrairement à la pile locale (utf8mb4).
+        # MariaDB 11.4 sur RDS est en latin1 par defaut, et RDS cree lui-meme la base (DBName) : sans ces
+        # deux lignes, toutes les tables seraient en latin1, contrairement a la pile locale (utf8mb4).
         character_set_server: utf8mb4
         collation_server: utf8mb4_unicode_ci
 
@@ -449,7 +449,7 @@ Resources:
       AutoMinorVersionUpgrade: true
       SnapshotRetentionLimit: 1
 
-  # ---------------------------------------------------------------- Équilibreur de charge + WAF
+  # ---------------------------------------------------------------- Equilibreur de charge + WAF
   LoadBalancer:
     Type: AWS::ElasticLoadBalancingV2::LoadBalancer
     Properties:
@@ -493,7 +493,7 @@ Resources:
       LoadBalancerArn: !Ref LoadBalancer
       Port: 443
       Protocol: HTTPS
-      # TLS 1.2 et 1.3 seulement, comme Nginx en local ; variante « Res » : suites AEAD à confidentialité
+      # TLS 1.2 et 1.3 seulement, comme Nginx en local ; variante "Res" : suites AEAD a confidentialite
       # persistante uniquement (pas de CBC en TLS 1.2)
       SslPolicy: ELBSecurityPolicy-TLS13-1-2-Res-2021-06
       Certificates: [{CertificateArn: !Ref CertificateArn}]
@@ -545,11 +545,11 @@ Resources:
           Statement:
             ManagedRuleGroupStatement: {VendorName: AWS, Name: AWSManagedRulesKnownBadInputsRuleSet}
           VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: aws-known-bad-inputs}
-        # Règles « corps de requête » : ni sur /documents/upload (un PDF binaire déclenche de faux positifs ;
-        # le fichier y est contrôlé par l'application : taille, signature, chiffrement), ni sur /documents/new
-        # (le texte d'un document classifié peut légitimement contenir du code, du SQL ou « ../ » ; l'application
-        # échappe l'affichage, impose la CSP et n'utilise que des requêtes paramétrées). SizeRestrictions_BODY
-        # en simple comptage : un document texte légitime dépasse les 8 Ko inspectés par le WAF.
+        # Regles "corps de requete" : ni sur /documents/upload (un PDF binaire declenche de faux positifs ;
+        # le fichier y est controle par l'application : taille, signature, chiffrement), ni sur /documents/new
+        # (le texte d'un document classifie peut legitimement contenir du code, du SQL ou "../" ; l'application
+        # echappe l'affichage, impose la CSP et n'utilise que des requetes parametrees). SizeRestrictions_BODY
+        # en simple comptage : un document texte legitime depasse les 8 Ko inspectes par le WAF.
         - Name: aws-common
           Priority: 4
           OverrideAction: {None: {}}
@@ -609,7 +609,7 @@ Resources:
   WafLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: aws-waf-logs-secureauth   # préfixe imposé par AWS WAF
+      LogGroupName: aws-waf-logs-secureauth   # prefixe impose par AWS WAF
       RetentionInDays: 90
 
   WafLogging:
@@ -618,7 +618,7 @@ Resources:
       ResourceArn: !GetAtt WebAcl.Arn
       LogDestinationConfigs:
         - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${WafLogGroup}
-      # Le cookie de session ne doit jamais apparaître dans les journaux
+      # Le cookie de session ne doit jamais apparaitre dans les journaux
       RedactedFields:
         - SingleHeader: {Name: cookie}
 
@@ -635,8 +635,8 @@ Resources:
       LogGroupName: /secureauth/ecs
       RetentionInDays: 90
 
-  # Rôle d'exécution : utilisé par ECS (pas par le code) pour tirer les images, écrire les journaux
-  # et injecter les secrets. Accès limité aux trois secrets de SecureAuth.
+  # Role d'execution : utilise par ECS (pas par le code) pour tirer les images, ecrire les journaux
+  # et injecter les secrets. Acces limite aux trois secrets de SecureAuth.
   ExecutionRole:
     Type: AWS::IAM::Role
     Condition: CreateExecutionRole
@@ -664,7 +664,7 @@ Resources:
                 Action: kms:Decrypt
                 Resource: !Ref KmsKeyArn
 
-  # Pas de rôle de tâche (TaskRoleArn absent) : le code de l'application ne reçoit AUCUN identifiant AWS.
+  # Pas de role de tache (TaskRoleArn absent) : le code de l'application ne recoit AUCUN identifiant AWS.
   # Il n'appelle aucune API AWS ; un conteneur compromis ne peut donc rien faire dans le compte.
 
   WebTaskDefinition:
@@ -684,7 +684,7 @@ Resources:
         - Name: app
           Image: !Ref AppImage
           Essential: true
-          User: "10001"   # appuser de app/Dockerfile : jamais root, même si l'image changeait
+          User: "10001"   # appuser de app/Dockerfile : jamais root, meme si l'image changeait
           ReadonlyRootFilesystem: true
           LinuxParameters:
             Capabilities: {Drop: [ALL]}
@@ -728,8 +728,8 @@ Resources:
               awslogs-region: !Ref AWS::Region
               awslogs-stream-prefix: web
 
-  # Tâche d'exploitation lancée à la demande (création du compte BDD, init-db, create-admin).
-  # Seule à recevoir le compte maître RDS et le mot de passe initial de l'administrateur.
+  # Tache d'exploitation lancee a la demande (creation du compte BDD, init-db, create-admin).
+  # Seule a recevoir le compte maitre RDS et le mot de passe initial de l'administrateur.
   OpsTaskDefinition:
     Type: AWS::ECS::TaskDefinition
     Properties:
@@ -802,7 +802,7 @@ Resources:
           ContainerPort: 8080
           TargetGroupArn: !Ref TargetGroup
 
-  # Mise à l'échelle automatique (seulement une fois les tâches web démarrées) : CPU moyen ciblé à 60 %
+  # Mise a l'echelle automatique (seulement une fois les taches web demarrees) : CPU moyen cible a 60 %
   ScalableTarget:
     Type: AWS::ApplicationAutoScaling::ScalableTarget
     Condition: WebTasksRunning

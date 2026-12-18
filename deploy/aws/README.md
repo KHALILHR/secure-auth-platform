@@ -280,6 +280,10 @@ aws ecr describe-image-scan-findings --repository-name secureauth-app --image-id
 
 ## 10. Infrastructure (CloudFormation)
 
+`secureauth.yaml` is written in ASCII only, comments included, so its French text has no accents:
+the CloudFormation API returns `?` for any other character, which the console then shows in the stack
+description and template. `scan.sh` (§9) fails if a non-ASCII character comes back.
+
 The execution role is what ECS uses to pull images, write logs and inject secrets (the application
 code itself gets **no** AWS credentials: the task definitions have no task role).
 
@@ -500,3 +504,4 @@ longer need them.
 | `ExpiredToken` / `InvalidClientTokenId` | **[lab]** The session credentials expired: paste the new *AWS CLI* block into `~/.aws/credentials`. |
 | `explicit deny` on any create action | **[lab]** Wrong region: only `us-east-1` and `us-west-2` are allowed. |
 | Paths like `C:/Program Files/Git/secureauth/ecs` in errors | `export MSYS_NO_PATHCONV=1` is missing in Git Bash. |
+| `?` or `??` instead of accented letters in the stack description or template (CloudFormation console) | A non-ASCII character reached the template (§10): CloudFormation returns `?` for it, and the AWS CLI on a French Windows also reads the file in cp1252, turning each accented letter into two characters. Remove it (`LC_ALL=C grep -n $'[\x80-\xff]' deploy/aws/secureauth.yaml` lists them) and deploy again. |
