@@ -6,6 +6,9 @@
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
 ![Nginx](https://img.shields.io/badge/Nginx-TLS%201.2%2F1.3-009639?logo=nginx&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![AWS](https://img.shields.io/badge/AWS-ECS%20Fargate-FF9900?logo=amazonwebservices&logoColor=white)
+![CloudFormation](https://img.shields.io/badge/IaC-CloudFormation-E7157B?logo=amazonwebservices&logoColor=white)
+![WAF](https://img.shields.io/badge/AWS%20WAF-OWASP%20%2B%20rate%20limit-DD344C?logo=amazonwebservices&logoColor=white)
 
 Application Web de **gestion de documents classifiés** (PUBLIC → TRÈS SECRET) construite
 autour de l'authentification, du contrôle d'accès côté serveur et de la cryptographie.
@@ -18,6 +21,7 @@ Projet 2 du module Cybersécurité (TEK-UP) : *Système sécurisé d'authentific
 
 - [Principes de sécurité](#principes-de-sécurité)
 - [Architecture](#architecture)
+- [Déploiement AWS](#déploiement-aws)
 - [Cryptographie](#cryptographie)
 - [Avancement](#avancement)
 - [Installation](#installation)
@@ -63,6 +67,73 @@ flowchart LR
 
 Le réseau `backend` est `internal: true` (aucun accès Internet). L'application ne reçoit
 **jamais** le mot de passe root de la base.
+
+## Déploiement AWS
+
+La même application tourne sur AWS (**ECS Fargate**), décrite entièrement en CloudFormation
+([`deploy/aws/secureauth.yaml`](deploy/aws/secureauth.yaml)) et déployée sur un compte AWS Academy
+Learner Lab (`us-east-1`). Guide pas à pas, coûts et dépannage : [`deploy/aws/README.md`](deploy/aws/README.md).
+
+![Architecture AWS sécurisée de SecureAuth](deploy/aws/architecture.png)
+
+| Couche | Service | Protection |
+|---|---|---|
+| Bordure | **AWS WAF** | Règles gérées AWS (OWASP, SQLi, mauvaises entrées, réputation IP) + limitation de débit par IP sur `/auth/*` |
+| Entrée | **ALB + ACM** | HTTPS seul (TLS 1.2/1.3), HTTP → 301, en-têtes malformés rejetés (désynchronisation HTTP) |
+| Calcul | **ECS Fargate** | Sous-réseaux privés sans IP publique, système de fichiers en lecture seule, non-root, toutes les *capabilities* retirées, rôle de tâche sans aucune permission |
+| Réseau | **VPC + points de terminaison** | Aucune route vers Internet (pas de NAT) : ECR, CloudWatch Logs, Secrets Manager et S3 joints en privé ; groupes de sécurité chaînés couche par couche |
+| Données | **RDS MariaDB 11.4 + ElastiCache Redis 7** | Sous-réseaux isolés, TLS obligatoire, chiffrement KMS au repos, jeton AUTH Redis, sauvegardes 7 jours |
+| Secrets | **Secrets Manager + KMS** | Clés applicatives et mots de passe injectés au démarrage de la tâche, jamais dans l'image ni dans Git ; clé KMS client avec rotation |
+| Détection | **CloudTrail, GuardDuty, Security Hub, VPC Flow Logs** | Audit du compte et des flux ; journaux WAF avec cookie de session masqué |
+| Chaîne d'approvisionnement | **Trivy + Prowler** | CVE des images et contrôle IaC avant le push ; audit du compte (ressources publiques ou partagées) |
+
+### Captures du déploiement
+
+> Identifiants du compte AWS (ID de compte, ARN, noms DNS et points de terminaison) masqués.
+
+**AWS WAF en action.** Une charge XSS envoyée dans le navigateur est bloquée en bordure (403), avant d'atteindre l'application :
+
+![Requête XSS bloquée par le WAF](docs/images/aws/navigateur-waf-403.png)
+
+| Règles du WAF (limitation de débit + règles gérées) | Requêtes bloquées (XSS, LFI, robots) |
+|---|---|
+| ![Règles WAF](docs/images/aws/waf-regles.png) | ![Requêtes bloquées](docs/images/aws/waf-requetes-bloquees.png) |
+| **CloudWatch Logs Insights : blocages par règle** | **Trafic WAF pendant les tests d'attaque** |
+| ![Logs Insights WAF](docs/images/aws/cloudwatch-insights-waf.png) | ![Graphique WAF](docs/images/aws/waf-graphique.png) |
+
+| Réseau : 6 sous-réseaux sur 2 AZ, sans NAT | Table de routage privée : `local` + S3 uniquement |
+|---|---|
+| ![Carte VPC](docs/images/aws/vpc-carte-ressources.png) | ![Table de routage](docs/images/aws/vpc-table-routage.png) |
+| **Service ECS Fargate en bonne santé derrière l'ALB** | **Définition de tâche : secrets injectés, non-root, lecture seule** |
+| ![Service ECS](docs/images/aws/ecs-service.png) | ![Définition de tâche](docs/images/aws/ecs-definition-json.png) |
+| **RDS MariaDB chiffrée par KMS** | **Groupe de paramètres : `require_secure_transport = 1`** |
+| ![RDS](docs/images/aws/rds-configuration.png) | ![Paramètres RDS](docs/images/aws/rds-groupe-parametres.png) |
+| **Clé KMS client avec rotation automatique** | **Groupes de sécurité chaînés** |
+| ![KMS](docs/images/aws/kms-rotation.png) | ![Groupes de sécurité](docs/images/aws/sg-liste.png) |
+
+<details>
+<summary><b>Toutes les captures (28)</b></summary>
+
+| | |
+|---|---|
+| **ALB : écouteurs HTTPS 443 et redirection 80 → 443** | **ALB : carte des ressources** |
+| ![](docs/images/aws/alb-ecouteurs.png) | ![](docs/images/aws/alb-carte-ressources.png) |
+| **Certificat ACM (mini-PKI importée)** | **Secrets Manager** |
+| ![](docs/images/aws/acm-certificat.png) | ![](docs/images/aws/secrets-liste.png) |
+| **ElastiCache Redis : chiffrement en transit et au repos** | **Groupe de sécurité de la base : 3306 depuis les tâches uniquement** |
+| ![](docs/images/aws/redis-cluster.png) | ![](docs/images/aws/sg-base-donnees.png) |
+| **Points de terminaison VPC** | **VPC Flow Logs vers S3** |
+| ![](docs/images/aws/vpc-points-terminaison.png) | ![](docs/images/aws/vpc-journal-flux.png) |
+| **CloudFormation : 54 ressources** | **CloudFormation : sorties de la pile** |
+| ![](docs/images/aws/cfn-ressources.png) | ![](docs/images/aws/cfn-sorties.png) |
+| **Dépôts ECR immuables chiffrés par KMS** | **Groupes de journaux CloudWatch** |
+| ![](docs/images/aws/ecr-depots.png) | ![](docs/images/aws/cloudwatch-groupes.png) |
+| **Journalisation WAF (cookie masqué)** | **GuardDuty : aucune menace détectée** |
+| ![](docs/images/aws/waf-journalisation.png) | ![](docs/images/aws/guardduty-resultats.png) |
+| **Security Hub** | |
+| ![](docs/images/aws/securityhub-resume.png) | |
+
+</details>
 
 ## Cryptographie
 
@@ -174,8 +245,9 @@ secure-auth-platform/
 ├── docker-compose.yml           # 4 services, 2 réseaux (backend interne), conteneur app durci
 ├── .env.example                 # modèle ; le vrai .env est généré et ignoré par git
 ├── nginx/nginx.conf             # TLS, redirection 301, en-têtes, HSTS, limitation de débit
-├── scripts/                     # gen_secrets.sh, gen_certs.sh, live_checks.py
-├── docs/                        # cahier des charges, tests-securite.md, demo.md, preuves/, rapport LaTeX
+├── scripts/                     # gen_secrets.sh, gen_certs.sh, live_checks.py, t25_burst.py
+├── deploy/aws/                  # CloudFormation, Dockerfiles AWS, scan Trivy, audit Prowler, pentest.sh, schéma
+├── docs/                        # cahier des charges, tests-securite.md, demo.md, preuves/, images/aws/, rapport LaTeX
 └── app/
     ├── Dockerfile
     ├── requirements.txt / requirements-dev.txt
@@ -281,6 +353,10 @@ erDiagram
 - Les fichiers déposés sont contrôlés (format, taille) mais **pas analysés** contre les logiciels malveillants : un PDF bien formé peut contenir du code actif. C'est pourquoi ils ne s'ouvrent jamais dans le navigateur.
 - L'administrateur classe à tous les niveaux : il peut donc déposer un document dont il choisit la classification, mais il ne peut pas le lire (pas de lecture vers le haut) ; la création de comptes administrateur reste en ligne de commande.
 - Hors périmètre : MFA, *no write down*, rotation des clés, API publique, aperçu des documents dans le navigateur.
+
+## Auteur
+
+**Khalil Hnich** · TEK-UP, module Cybersécurité
 
 ## Licence
 

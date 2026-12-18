@@ -15,3 +15,13 @@ docs/rapport/build/
 
 # Rapports d'audit AWS (Prowler) : décrivent le compte
 deploy/aws/reports/
+
+# Captures AWS non masquées (ID de compte, ARN, noms DNS) : seules les copies
+# masquées de docs/images/aws/ sont publiées
+deploy/aws/captures/
+# Guide de démonstration console : contient l'ID de compte et les identifiants de ressources
+deploy/aws/instruction.md
+
+# Rapports et supports rendus (captures non masquées)
+/Rapport_*.docx
+/Rapport_*.pdf
